@@ -1,0 +1,63 @@
+# =============================================================================
+#  Portable Mihomo Gateway - Docker Compose
+# -----------------------------------------------------------------------------
+#  Значения переменных берутся из .env (генерируется из settings.yaml).
+#  Запускать через скрипты: sudo ./scripts/deploy.sh
+#
+#  ВАЖНО: network_mode: host. Контейнер использует сетевой стек хоста,
+#  поэтому ports: не применяется. Административные интерфейсы Mihomo
+#  слушают ТОЛЬКО 127.0.0.1 (см. settings.yaml -> docker.controller).
+# =============================================================================
+
+services:
+  mihomo:
+    image: "${MIHOMO_IMAGE:-metacubex/mihomo}:${MIHOMO_VERSION:?MIHOMO_VERSION is required}"
+    container_name: "${COMPOSE_PROJECT_NAME:-mihomo-gateway}"
+    hostname: "${COMPOSE_PROJECT_NAME:-mihomo-gateway}"
+
+    # Сетевой стек хоста: TUN, маршруты и DNS видны как на хосте.
+    network_mode: host
+
+    restart: "${RESTART_POLICY:-unless-stopped}"
+
+    # Минимально необходимые capabilities: только NET_ADMIN для создания TUN.
+    # privileged: true НЕ используется и не требуется.
+    cap_add:
+      - NET_ADMIN
+
+    devices:
+      - /dev/net/tun:/dev/net/tun
+
+    volumes:
+      # Персистентный home Mihomo: config.yaml, geodata, rules, cache.
+      - ./data:/root/.config/mihomo
+      # Каталог логов проекта (диагностика/экспорт).
+      - ./logs:/logs
+
+    environment:
+      - TZ=${MIHOMO_TZ:-UTC}
+
+    # Явно задаём рабочий каталог конфигурации (config.yaml лежит в ./data).
+    command: ["-d", "/root/.config/mihomo"]
+
+    # Healthcheck: controller отвечает (TCP) и TUN-интерфейс существует.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "nc -z 127.0.0.1 ${CONTROLLER_PORT:-9090} && [ -e /sys/class/net/${TUN_DEVICE:-mihomo0} ]"
+      interval: ${HEALTHCHECK_INTERVAL:-30s}
+      timeout: ${HEALTHCHECK_TIMEOUT:-5s}
+      retries: ${HEALTHCHECK_RETRIES:-5}
+      start_period: ${HEALTHCHECK_START_PERIOD:-20s}
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "${LOG_MAX_SIZE:-20m}"
+        max-file: "${LOG_MAX_FILE:-5}"
+
+    labels:
+      com.mihomo-gateway.managed: "true"
+      com.mihomo-gateway.version: "${MIHOMO_VERSION:-unknown}"
+
+    stop_grace_period: 10s

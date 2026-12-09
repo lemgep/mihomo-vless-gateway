@@ -1,0 +1,161 @@
+# =============================================================================
+#  PORTABLE EXAMPLE - пример для СОВЕРШЕННО ДРУГОГО сервера
+# -----------------------------------------------------------------------------
+#  Скопируйте этот файл в settings.yaml и замените значения:
+#      cp settings.example.yaml settings.yaml
+#      chmod 600 settings.yaml
+#
+#  Здесь намеренно другая подсеть (10.20.30.0/24), другой шлюз, другие DNS,
+#  другой VLESS-сервер и заглушки секретов. Этот файл можно валидировать
+#  без применения к реальной сети:
+#      python3 scripts/generate_config.py --settings settings.example.yaml --dry-run --no-interface-check
+# =============================================================================
+
+general:
+  gateway_name: "portable-gw"
+  timezone: "Europe/Berlin"
+  mihomo_version: "v1.19.34"
+  mihomo_image: "metacubex/mihomo"
+  project_dir: ""
+  log_level: "info"
+  restart_policy: "unless-stopped"
+
+network:
+  lan_interface: "auto"
+  lan_address: "10.20.30.5"
+  lan_cidr: "10.20.30.0/24"
+  upstream_gateway: "10.20.30.1"
+  lan_dns: "10.20.30.5"
+  ipv4_forwarding: true
+  ipv6:
+    enabled: false
+    block_forwarded: false
+  excluded_routes:
+    - "0.0.0.0/8"
+    - "10.0.0.0/8"
+    - "100.64.0.0/10"
+    - "127.0.0.0/8"
+    - "169.254.0.0/16"
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
+    - "224.0.0.0/4"
+    - "240.0.0.0/4"
+    - "255.255.255.255/32"
+  tun:
+    device: "mihomo0"
+    stack: "mixed"
+    mtu: 1500
+    auto_route: false
+    auto_redirect: false
+    auto_detect_interface: true
+  firewall:
+    mode: "nftables"
+    manage_forward_rules: true
+    dns_hijack: true
+    dns_hijack_exclude: []
+
+dns:
+  enable: true
+  listen: ""
+  ipv6: false
+  enhanced_mode: "fake-ip"
+  fake_ip_range: "198.19.0.1/16"
+  fake_ip_filter:
+    - "+.lan"
+    - "+.local"
+    - "+.home.arpa"
+    - "+.msftconnecttest.com"
+    - "+.msftncsi.com"
+    - "captive.apple.com"
+  default_nameserver:
+    - "9.9.9.9"
+    - "149.112.112.112"
+  nameserver:
+    - "https://dns.quad9.net/dns-query"
+    - "https://1.1.1.1/dns-query"
+  direct_nameserver:
+    - "https://dns.quad9.net/dns-query"
+  proxy_server_nameserver:
+    - "https://1.1.1.1/dns-query"
+  local_dns: ""
+  local_domains:
+    - "+.lan"
+    - "+.local"
+    - "+.home.arpa"
+  use_hosts: true
+
+vless:
+  name: "vless-reality"
+  # TEST-NET-3 (RFC 5737) — не рабочий адрес. Замените на реальный:
+  # deploy.sh не считает его placeholder, но VLESS с ним не подключится.
+  server: "203.0.113.10"
+  port: 443
+  # Заглушка, не настоящий UUID.
+  uuid: "00000000-0000-4000-8000-000000000000"
+  network: "tcp"
+  udp: true
+  tls: true
+  servername: "www.example.com"
+  # Заглушка, не настоящий public key.
+  public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  short_id: "0123456789abcdef"
+  flow: "xtls-rprx-vision"
+  # chrome и firefox поддерживают ML-KEM; safari/другие — проверяйте.
+  client_fingerprint: "firefox"
+  # Xray-core 26.9.8+ требует X25519MLKEM768; true — для современных серверов.
+  support_x25519mlkem768: true
+  skip_cert_verify: false
+  ws_path: "/"
+  ws_host: ""
+  grpc_service_name: ""
+
+routing:
+  openai_domains: []
+  proxy_domains: []
+  direct_domains: []
+  direct_geoip:
+    - "RU"
+  failover:
+    enabled: true
+    health_check_url: "https://www.gstatic.com/generate_204"
+    interval: 180
+    timeout_ms: 5000
+    max_failed_times: 3
+    expected_status: 204
+    lazy: false
+  rule_providers:
+    rkn:
+      enabled: true
+      purpose: "Blocked in Russia (RKN) -> VLESS"
+      behavior: "domain"
+      format: "mrs"
+      url: "https://raw.githubusercontent.com/Noktomezo/RussiaFancyLists/main/lists/blacklist-mihomo/domains/full-sld.mrs"
+      interval: 86400
+    geoblock:
+      enabled: true
+      purpose: "Foreign geo-blocking of Russian IPs -> VLESS"
+      behavior: "domain"
+      format: "mrs"
+      url: "https://raw.githubusercontent.com/Noktomezo/RussiaFancyLists/main/lists/geoblock-mihomo/full.mrs"
+      interval: 86400
+
+docker:
+  controller:
+    host: "127.0.0.1"
+    port: 9090
+    secret: "auto"
+  mixed_port: 7890
+  allow_lan: false
+  bind_address: "127.0.0.1"
+  healthcheck:
+    interval: "30s"
+    timeout: "5s"
+    retries: 5
+    start_period: "20s"
+  log_rotation:
+    max_size: "20m"
+    max_file: "5"
+
+backup:
+  keep: 10
+  dir: "./backups"

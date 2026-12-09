@@ -1,0 +1,18 @@
+[Unit]
+Description=Mihomo Gateway host routing/firewall watchdog
+Documentation=file://@PROJECT_DIR@/README.md
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+ConditionPathExists=@PROJECT_DIR@/scripts/net-setup.sh
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env bash @PROJECT_DIR@/scripts/net-setup.sh watch
+Restart=always
+RestartSec=5
+# Только необходимые capabilities (сам процесс работает от root для nft/ip).
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

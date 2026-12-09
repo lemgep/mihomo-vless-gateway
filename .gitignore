@@ -1,0 +1,22 @@
+# Секреты и сгенерированные данные — не коммитить
+settings.yaml
+settings.local.yaml
+.env
+.env.*
+generated/
+data/
+logs/
+backups/
+*.secret
+*.tar.gz
+*.tar
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Редакторы
+*.swp
+.DS_Store
