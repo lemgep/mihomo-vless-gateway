@@ -860,6 +860,7 @@ tar -czf mihomo-gateway-deploy.tar.gz \
   --exclude='mihomo-gateway/data' \
   --exclude='mihomo-gateway/logs' \
   --exclude='mihomo-gateway/backups' \
+  --exclude='mihomo-gateway/.git' \
   --exclude='mihomo-gateway/__pycache__' \
   mihomo-gateway
 ```
