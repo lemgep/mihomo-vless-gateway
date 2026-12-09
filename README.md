@@ -130,12 +130,13 @@ mihomo-gateway/
 ### 4.0. Получить проект
 
 ```bash
-git clone https://github.com/<ваш-аккаунт>/mihomo-gateway.git
+git clone git@github.com:lemgep/mihomo-vless-gateway.git mihomo-gateway
 cd mihomo-gateway
 ```
 
-Если git недоступен, скачайте архив репозитория (Code → Download ZIP) и
-распакуйте его.
+Репозиторий приватный, поэтому используется SSH. Если SSH недоступен,
+клонируйте по HTTPS с personal access token или скачайте архив
+(Code → Download ZIP) и распакуйте его.
 
 ### 4.1. Заполнить settings.yaml
 
