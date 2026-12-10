@@ -158,7 +158,7 @@ printf '%s' "$URL" | "${PYTHON_BIN}" "${PY_RENDER}" check-url --url-stdin >/dev/
 # --------------------------------------------------------------------------- #
 # 5. Генерация конфигурации
 # --------------------------------------------------------------------------- #
-init_args=(init --url-stdin --gateway "${GATEWAY_FILE}")
+init_args=(--gateway "${GATEWAY_FILE}" init --url-stdin)
 [[ -n "$IFACE" ]] && init_args+=(--iface "$IFACE")
 [[ -n "$MTU" ]] && init_args+=(--mtu "$MTU")
 [[ -n "$IMAGE" ]] && init_args+=(--image "$IMAGE")
