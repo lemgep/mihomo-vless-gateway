@@ -46,20 +46,28 @@ cmd_status() {
 
 cmd_test() {
   need_gateway
-  local transit=0 rc=0 code egress
+  local transit=0 rc=0 code egress proxy="127.0.0.1:${MIXED_PORT:-7890}"
   [[ "${1:-}" == "--transit" ]] && transit=1
 
+  if ! "${PYTHON_BIN}" -c 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=3).close()' \
+       127.0.0.1 "${MIXED_PORT:-7890}" 2>/dev/null; then
+    err "Mihomo не слушает ${proxy} (mixed-port)."
+    info "Проверьте: ss -ltnp | grep -E ':(${MIXED_PORT:-7890}|9090)\\b'"
+    info "И логи: sudo ./gateway.sh logs | grep -iE 'listen|bind|error'"
+    return 1
+  fi
+
   code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
-    -x http://127.0.0.1:7890 https://www.gstatic.com/generate_204 2>/dev/null || true)"
+    -x "http://${proxy}" https://www.gstatic.com/generate_204 2>/dev/null || true)"
   if [[ "$code" == "204" ]]; then
-    ok "VLESS: HTTP 204 через 127.0.0.1:7890"
+    ok "VLESS: HTTP 204 через ${proxy}"
   else
     err "VLESS: ожидался 204, получено '${code:-нет ответа}'"
     info "Проверьте TCP до сервера: nc -vz ${VLESS_SERVER} ${VLESS_PORT}"
     rc=1
   fi
 
-  egress="$(curl -sS --max-time 15 -x http://127.0.0.1:7890 \
+  egress="$(curl -sS --max-time 15 -x "http://${proxy}" \
     https://api.ipify.org 2>/dev/null || true)"
   if [[ -n "$egress" ]]; then
     printf 'внешний IP через VLESS: %s\n' "$egress"

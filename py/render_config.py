@@ -369,6 +369,10 @@ def cmd_env(args: argparse.Namespace) -> int:
         "UPSTREAM_GW": network["upstream_gateway"],
         "TUN_DEV": tun.get("device", DEFAULT_TUN),
         "TUN_MTU": str(tun.get("mtu", DEFAULT_MTU)),
+        "MIXED_PORT": str((gateway.get("mihomo") or {}).get("mixed_port", DEFAULT_MIXED_PORT)),
+        "CONTROLLER_PORT": str(
+            (gateway.get("mihomo") or {}).get("controller_port", DEFAULT_CONTROLLER_PORT)
+        ),
         "VLESS_SERVER": params.server,
         "VLESS_PORT": str(params.port),
         "VLESS_SERVER_IPS": ips,
