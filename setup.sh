@@ -171,6 +171,14 @@ printf '%s' "$URL" | "${PYTHON_BIN}" "${PY_RENDER}" "${init_args[@]}"
 load_gateway_env
 ok "Конфигурация сгенерирована"
 
+# Предварительная проверка TCP до VLESS-сервера: частая причина "self-test failed".
+if ! "${PYTHON_BIN}" -c 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=6).close()' \
+     "${VLESS_SERVER}" "${VLESS_PORT}" 2>/dev/null; then
+  warn "VLESS-сервер ${VLESS_SERVER}:${VLESS_PORT} не принимает TCP-соединения."
+  warn "Проверьте ссылку/порт и доступность сервера: nc -vz ${VLESS_SERVER} ${VLESS_PORT}"
+  warn "Продолжаю: если сервер недоступен, self-test в конце не пройдёт."
+fi
+
 # --------------------------------------------------------------------------- #
 # 6. sysctl
 # --------------------------------------------------------------------------- #

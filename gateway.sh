@@ -55,6 +55,7 @@ cmd_test() {
     ok "VLESS: HTTP 204 через 127.0.0.1:7890"
   else
     err "VLESS: ожидался 204, получено '${code:-нет ответа}'"
+    info "Проверьте TCP до сервера: nc -vz ${VLESS_SERVER} ${VLESS_PORT}"
     rc=1
   fi
 
