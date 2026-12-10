@@ -1,0 +1,8 @@
+# Реальные варианты vless:// ссылок для тестов.
+# Строки, начинающиеся с #, игнорируются.
+vless://11111111-2222-3333-4444-555555555555@203.0.113.10:3094?type=tcp&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&fp=firefox&sni=reality.example.com&sid=0123456789abcdef&flow=xtls-rprx-vision#Reality%20TCP
+vless://11111111-2222-3333-4444-555555555555@example.com:443?type=ws&security=tls&sni=cdn.example.com&host=cdn.example.com&path=%2Fws%3Fed%3D2048&fp=chrome&alpn=h2%2Chttp%2F1.1#WS%20TLS
+vless://11111111-2222-3333-4444-555555555555@grpc.example.com:443?type=grpc&security=tls&serviceName=mygrpc&sni=grpc.example.com#gRPC
+vless://11111111-2222-3333-4444-555555555555@example.com:443?type=httpupgrade&security=tls&path=%2Fup&host=example.com#HTTPUpgrade
+vless://11111111-2222-3333-4444-555555555555@[2001:db8::1]:443?type=tcp&security=none#IPv6
+vless://11111111-2222-3333-4444-555555555555@plain.example.com?type=tcp#Plain

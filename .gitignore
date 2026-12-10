@@ -1,4 +1,5 @@
 # Секреты и сгенерированные данные — не коммитить
+gateway.yaml
 settings.yaml
 settings.local.yaml
 .env
@@ -11,6 +12,7 @@ backups/
 *.tar.gz
 *.tar
 *.log
+*.tmp
 
 # Python
 __pycache__/

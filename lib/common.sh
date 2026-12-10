@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
-# lib.sh - общие функции скриптов Portable Mihomo Gateway.
+# common.sh - общие функции простого VLESS-шлюза.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-SETTINGS_FILE="${SETTINGS_FILE:-${PROJECT_DIR}/settings.yaml}"
+GATEWAY_FILE="${GATEWAY_FILE:-${PROJECT_DIR}/gateway.yaml}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
+PY_RENDER="${PROJECT_DIR}/py/render_config.py"
 
 if [[ -t 2 ]]; then
   C_RESET=$'\033[0m'; C_RED=$'\033[31m'; C_GRN=$'\033[32m'
@@ -23,8 +24,6 @@ err()   { log ERROR "$*"; }
 ok()    { log OK    "$*"; }
 die()   { err "$*"; exit 1; }
 
-# Сохраняем исходные аргументы ДО того, как скрипт начнёт их разбирать.
-# Это нужно, чтобы sudo-перезапуск не потерял флаги (--keep-net и т.п.).
 ORIGINAL_ARGS=("$@")
 
 require_root() {
@@ -47,26 +46,17 @@ compose() {
       --env-file "${PROJECT_DIR}/.env" "$@" )
 }
 
-load_settings_env() {
-  local raw args=()
-  if [[ "${ALLOW_PLACEHOLDER:-0}" == "1" ]]; then
-    args+=(--allow-placeholder)
-  fi
-  if ! raw="$("${PYTHON_BIN}" "${SCRIPT_DIR}/settings_env.py" --settings "${SETTINGS_FILE}" "${args[@]}")"; then
-    die "Ошибка валидации ${SETTINGS_FILE}"
+load_gateway_env() {
+  local raw
+  if ! raw="$("${PYTHON_BIN}" "${PY_RENDER}" --gateway "${GATEWAY_FILE}" env)"; then
+    die "Ошибка чтения ${GATEWAY_FILE}"
   fi
   # shellcheck disable=SC2086
   eval "${raw}"
 }
 
-generate_config() {
-  local extra=("$@")
-  "${PYTHON_BIN}" "${SCRIPT_DIR}/generate_config.py" \
-    --settings "${SETTINGS_FILE}" "${extra[@]}"
-}
-
-settings_hash() {
-  sha256sum "${SETTINGS_FILE}" 2>/dev/null | awk '{print $1}'
+render_config() {
+  "${PYTHON_BIN}" "${PY_RENDER}" --gateway "${GATEWAY_FILE}" "$@"
 }
 
 confirm() {
@@ -78,28 +68,27 @@ confirm() {
   [[ "${answer}" =~ ^[YyДд]$ ]]
 }
 
-image_ref() {
-  printf '%s:%s' "${MIHOMO_IMAGE}" "${MIHOMO_VERSION}"
+print_banner() {
+  printf '%s\n' "${C_BOLD}=== ${1} ===${C_RESET}" >&2
 }
 
-validate_with_image() {
-  local image
-  image="$(image_ref)"
-  info "Проверка config.yaml бинарником Mihomo из образа ${image}..."
-  docker run --rm \
-    -v "${PROJECT_DIR}/generated/config.yaml:/root/.config/mihomo/config.yaml:ro" \
-    --entrypoint /mihomo \
-    "${image}" -t -d /root/.config/mihomo
+image_ref() {
+  local image version
+  image="$(awk -F= '/^MIHOMO_IMAGE=/{print $2}' "${PROJECT_DIR}/.env" 2>/dev/null || true)"
+  version="$(awk -F= '/^MIHOMO_VERSION=/{print $2}' "${PROJECT_DIR}/.env" 2>/dev/null || true)"
+  printf '%s:%s' "${image:-metacubex/mihomo}" "${version:-v1.19.34}"
 }
 
 container_name() {
-  printf '%s' "${GATEWAY_NAME:-mihomo-gateway}"
+  local name
+  name="$(awk -F= '/^COMPOSE_PROJECT_NAME=/{print $2}' "${PROJECT_DIR}/.env" 2>/dev/null || true)"
+  printf '%s' "${name:-mihomo-gateway}"
 }
 
 wait_for_tun() {
-  local timeout="${1:-40}" i=0
+  local device="${1:-mihomo0}" timeout="${2:-45}" i=0
   while (( i < timeout )); do
-    if ip link show "${TUN_DEV}" >/dev/null 2>&1; then
+    if ip link show "${device}" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -109,7 +98,7 @@ wait_for_tun() {
 }
 
 wait_for_health() {
-  local timeout="${1:-90}" i=0 name status
+  local timeout="${1:-60}" i=0 name status
   name="$(container_name)"
   while (( i < timeout )); do
     status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${name}" 2>/dev/null || echo missing)"
@@ -124,6 +113,12 @@ wait_for_health() {
   return 1
 }
 
-print_banner() {
-  printf '%s\n' "${C_BOLD}=== ${1} ===${C_RESET}" >&2
+validate_config_with_image() {
+  local image
+  image="$(image_ref)"
+  info "Проверка config.yaml бинарником Mihomo из образа ${image}..."
+  docker run --rm \
+    -v "${PROJECT_DIR}/generated:/cfg:ro" \
+    --entrypoint /mihomo \
+    "${image}" -t -d /cfg
 }
