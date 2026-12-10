@@ -120,7 +120,7 @@ _test_transit() {
 
 cmd_start()   { need_gateway; render_config render >/dev/null; compose up -d; wait_for_tun "${TUN_DEV}" 45; bash "${PROJECT_DIR}/net/routing.sh" apply; ok "Запущено"; }
 cmd_stop()    { need_gateway; compose down; bash "${PROJECT_DIR}/net/routing.sh" remove || true; ok "Остановлено"; }
-cmd_restart() { need_gateway; render_config render >/dev/null; compose restart; wait_for_tun "${TUN_DEV}" 45; bash "${PROJECT_DIR}/net/routing.sh" apply; ok "Перезапущено"; }
+cmd_restart() { need_gateway; render_config render >/dev/null; compose up -d --force-recreate --remove-orphans; wait_for_tun "${TUN_DEV}" 45; bash "${PROJECT_DIR}/net/routing.sh" apply; ok "Перезапущено"; }
 
 cmd_update() {
   need_gateway
