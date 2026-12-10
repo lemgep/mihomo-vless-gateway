@@ -101,6 +101,29 @@ class ParseValidTests(unittest.TestCase):
         )
         self.assertFalse(p.udp)
 
+    def test_vless_encryption(self) -> None:
+        p = parse_vless_url(
+            "vless://11111111-2222-3333-4444-555555555555@example.com:48164"
+            "?type=tcp&security=reality&pbk=KEY&sid=abcd"
+            "&flow=xtls-rprx-vision"
+            "&encryption=mlkem768x25519plus.native.0rtt.FAKE_KEY"
+            "&spx=%2Fspider#enc"
+        )
+        self.assertEqual(
+            p.encryption, "mlkem768x25519plus.native.0rtt.FAKE_KEY"
+        )
+        proxy = build_mihomo_proxy(p)
+        self.assertEqual(
+            proxy["encryption"], "mlkem768x25519plus.native.0rtt.FAKE_KEY"
+        )
+
+    def test_encryption_none_is_omitted(self) -> None:
+        p = parse_vless_url(
+            "vless://11111111-2222-3333-4444-555555555555@example.com:443"
+            "?type=tcp&security=tls&encryption=none#e"
+        )
+        self.assertNotIn("encryption", build_mihomo_proxy(p))
+
     def test_servername_alias(self) -> None:
         p = parse_vless_url(
             "vless://11111111-2222-3333-4444-555555555555@example.com:443"
@@ -192,6 +215,13 @@ class ParseInvalidTests(unittest.TestCase):
             "vless://11111111-2222-3333-4444-555555555555@example.com:443"
             "?type=tcp&security=tls&fp=netscape#fp",
             "отпечаток",
+        )
+
+    def test_bad_encryption_chars(self) -> None:
+        self.assert_invalid(
+            "vless://11111111-2222-3333-4444-555555555555@example.com:443"
+            "?type=tcp&security=tls&encryption=bad%20value#e",
+            "encryption",
         )
 
 

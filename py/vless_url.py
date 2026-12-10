@@ -71,6 +71,7 @@ class VlessParams:
     alpn: list[str] = field(default_factory=list)
     udp: bool = True
     support_x25519mlkem768: bool = True
+    encryption: str = ""
     raw_query: dict[str, str] = field(default_factory=dict)
 
 
@@ -218,6 +219,15 @@ def parse_vless_url(url: str) -> VlessParams:
     alpn_raw = _first(query, "alpn")
     alpn = [item.strip() for item in alpn_raw.split(",") if item.strip()]
 
+    # VLESS Encryption (Xray 25.9+), например:
+    # mlkem768x25519plus.native.0rtt.<key>. Mihomo 1.19+ поддерживает этот формат.
+    encryption = urllib.parse.unquote(_first(query, "encryption")).strip()
+    if encryption and not re.fullmatch(r"[A-Za-z0-9._-]+", encryption):
+        raise VlessUrlError(
+            "encryption=... содержит недопустимые символы. "
+            "Ожидается формат вида mlkem768x25519plus.native.0rtt.<key>"
+        )
+
     skip_cert_verify = _as_bool(
         _first(query, "allowinsecure", "insecure", "skip-cert-verify")
     )
@@ -249,6 +259,7 @@ def parse_vless_url(url: str) -> VlessParams:
         h2_host=ws_host,
         alpn=alpn,
         udp=udp,
+        encryption=encryption,
         raw_query=raw_query,
     )
 
@@ -275,6 +286,8 @@ def build_mihomo_proxy(params: VlessParams, name: str | None = None) -> dict[str
         proxy["flow"] = params.flow
     if params.alpn:
         proxy["alpn"] = params.alpn
+    if params.encryption and params.encryption.lower() != "none":
+        proxy["encryption"] = params.encryption
 
     if params.security == "reality":
         reality: dict[str, Any] = {

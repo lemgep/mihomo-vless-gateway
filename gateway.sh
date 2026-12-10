@@ -82,10 +82,13 @@ cmd_test() {
 }
 
 _test_transit() {
-  local ns="mgw-test" code
+  local ns="mgw-test" code test_table="mihomo_gw_test"
   _cleanup_transit() {
-    nft delete rule inet "${NFT_TABLE}" prerouting iifname mgw-test1 \
-      ip saddr 10.199.0.0/24 meta mark set "${FWMARK}" 2>/dev/null || true
+    nft delete table inet "${test_table}" 2>/dev/null || true
+    while iptables -D FORWARD -i mgw-test1 -o "${TUN_DEV}" \
+      -m comment --comment mihomo-gw-test -j ACCEPT 2>/dev/null; do :; done
+    while iptables -D FORWARD -i "${TUN_DEV}" -o mgw-test1 \
+      -m comment --comment mihomo-gw-test -j ACCEPT 2>/dev/null; do :; done
     ip link del mgw-test1 2>/dev/null || true
     ip netns del "${ns}" 2>/dev/null || true
   }
@@ -103,8 +106,17 @@ _test_transit() {
   ip -n "${ns}" addr add 10.199.0.2/24 dev mgw-test0
   ip -n "${ns}" link set mgw-test0 up
   ip -n "${ns}" route add default via 10.199.0.1
-  nft add rule inet "${NFT_TABLE}" prerouting iifname mgw-test1 \
+  # Отдельная временная таблица: удаляется целиком, ничего не оставляет.
+  nft add table inet "${test_table}"
+  nft add chain inet "${test_table}" pre \
+    '{ type filter hook prerouting priority mangle; policy accept; }'
+  nft add rule inet "${test_table}" pre iifname mgw-test1 \
     ip saddr 10.199.0.0/24 meta mark set "${FWMARK}"
+  # FORWARD по умолчанию DROP (Docker); разрешаем только тестовый veth.
+  iptables -I FORWARD 1 -i mgw-test1 -o "${TUN_DEV}" \
+    -m comment --comment mihomo-gw-test -j ACCEPT
+  iptables -I FORWARD 1 -i "${TUN_DEV}" -o mgw-test1 \
+    -m comment --comment mihomo-gw-test -j ACCEPT
 
   code="$(ip netns exec "${ns}" curl -sS -o /dev/null -w '%{http_code}' \
     --max-time 20 https://1.1.1.1/ 2>/dev/null || true)"
