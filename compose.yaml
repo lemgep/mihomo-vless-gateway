@@ -30,7 +30,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - "nc -z 127.0.0.1 ${CONTROLLER_PORT:-9090} && [ -e /sys/class/net/${TUN_DEVICE:-mihomo0} ]"
+        - "nc -z 127.0.0.1 ${CONTROLLER_PORT:-9090} && nc -z 127.0.0.1 ${MIXED_PORT:-7890} && [ -e /sys/class/net/${TUN_DEVICE:-mihomo0} ]"
       interval: 15s
       timeout: 5s
       retries: 5

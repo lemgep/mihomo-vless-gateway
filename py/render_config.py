@@ -254,6 +254,7 @@ def render_files(gateway: dict[str, Any], gateway_path: Path) -> dict[str, Any]:
         f"MIHOMO_VERSION={mihomo_cfg.get('version', DEFAULT_VERSION)}",
         f"COMPOSE_PROJECT_NAME={mihomo_cfg.get('container_name', 'mihomo-gateway')}",
         f"CONTROLLER_PORT={int(mihomo_cfg.get('controller_port', DEFAULT_CONTROLLER_PORT))}",
+        f"MIXED_PORT={int(mihomo_cfg.get('mixed_port', DEFAULT_MIXED_PORT))}",
         f"TUN_DEVICE={gateway.get('tun', {}).get('device', DEFAULT_TUN)}",
     ]
     _write(PROJECT_DIR / ".env", "\n".join(env_lines) + "\n", 0o600)
