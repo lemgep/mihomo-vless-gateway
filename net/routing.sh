@@ -104,7 +104,17 @@ apply_forward_rules() {
       iptables -w 5 -I FORWARD 1 -i "${in_if}" -o "${out_if}" \
         -m comment --comment "${COMMENT}" -j ACCEPT
     fi
+    if ! forward_rule_present "${in_if}" "${out_if}"; then
+      err "FORWARD ACCEPT ${in_if} -> ${out_if} не применился."
+      err "iptables -V: $(iptables -V 2>&1 | head -1)"
+      err "Проверьте backend: update-alternatives --display iptables"
+      return 1
+    fi
   done
+  if ! iptables -w 5 -S FORWARD 2>/dev/null | grep -q 'DOCKER-USER'; then
+    warn "В FORWARD нет цепочки DOCKER-USER: iptables может не видеть правила Docker."
+    warn "iptables -V: $(iptables -V 2>&1 | head -1)"
+  fi
 }
 
 remove_forward_rules() {

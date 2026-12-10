@@ -57,10 +57,18 @@ cmd_test() {
     return 1
   fi
 
-  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 \
-    -x "http://${proxy}" https://www.gstatic.com/generate_204 2>/dev/null || true)"
+  local url
+  code=""
+  for url in \
+    "https://www.gstatic.com/generate_204" \
+    "https://cp.cloudflare.com/generate_204" \
+    "https://connectivitycheck.gstatic.com/generate_204"; do
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 \
+      -x "http://${proxy}" "$url" 2>/dev/null || true)"
+    [[ "$code" == "204" ]] && break
+  done
   if [[ "$code" == "204" ]]; then
-    ok "VLESS: HTTP 204 через ${proxy}"
+    ok "VLESS: HTTP 204 через ${proxy} (${url})"
   else
     err "VLESS: ожидался 204, получено '${code:-нет ответа}'"
     info "Проверьте TCP до сервера: nc -vz ${VLESS_SERVER} ${VLESS_PORT}"
@@ -113,20 +121,43 @@ _test_transit() {
   nft add rule inet "${test_table}" pre iifname mgw-test1 \
     ip saddr 10.199.0.0/24 meta mark set "${FWMARK}"
   # FORWARD по умолчанию DROP (Docker); разрешаем только тестовый veth.
-  iptables -I FORWARD 1 -i mgw-test1 -o "${TUN_DEV}" \
-    -m comment --comment mihomo-gw-test -j ACCEPT
-  iptables -I FORWARD 1 -i "${TUN_DEV}" -o mgw-test1 \
-    -m comment --comment mihomo-gw-test -j ACCEPT
+  if ! iptables -I FORWARD 1 -i mgw-test1 -o "${TUN_DEV}" \
+       -m comment --comment mihomo-gw-test -j ACCEPT 2>/dev/null; then
+    err "Не удалось добавить iptables ACCEPT (mgw-test1 -> ${TUN_DEV})."
+    info "iptables -V: $(iptables -V 2>&1 | head -1)"
+    return 1
+  fi
+  if ! iptables -I FORWARD 1 -i "${TUN_DEV}" -o mgw-test1 \
+       -m comment --comment mihomo-gw-test -j ACCEPT 2>/dev/null; then
+    err "Не удалось добавить iptables ACCEPT (${TUN_DEV} -> mgw-test1)."
+    info "iptables -V: $(iptables -V 2>&1 | head -1)"
+    return 1
+  fi
+  if ! iptables -S FORWARD 2>/dev/null | grep -q 'DOCKER-USER'; then
+    warn "В FORWARD нет DOCKER-USER: iptables не видит правила Docker."
+    warn "iptables -V: $(iptables -V 2>&1 | head -1)"
+    warn "Проверьте: update-alternatives --display iptables"
+  fi
 
+  local errtmp
+  errtmp="$(mktemp)"
   code="$(ip netns exec "${ns}" curl -sS -o /dev/null -w '%{http_code}' \
-    --max-time 20 https://1.1.1.1/ 2>/dev/null || true)"
+    --max-time 20 https://1.1.1.1/ 2>"${errtmp}" || true)"
   _cleanup_transit
   trap - EXIT
   if [[ "$code" == 2* || "$code" == 3* ]]; then
+    rm -f "${errtmp}"
     ok "Транзит из netns (клиент 10.199.0.2) работает: HTTP ${code}"
     return 0
   fi
   err "Транзит из netns не работает: '${code:-нет ответа}'"
+  [[ -s "${errtmp}" ]] && sed 's/^/    /' "${errtmp}" >&2
+  rm -f "${errtmp}"
+  info "diagnostics: iptables=$(iptables -V 2>&1 | head -1)"
+  info "diagnostics: FORWARD=$(iptables -S FORWARD 2>/dev/null | tr '\n' ';' | cut -c1-400)"
+  info "diagnostics: rp_filter=$(sysctl -n net.ipv4.conf.all.rp_filter 2>/dev/null)/$(sysctl -n net.ipv4.conf.default.rp_filter 2>/dev/null)"
+  info "diagnostics: ip rule=$(ip rule show | tr '\n' ';')"
+  info "diagnostics: table ${TABLE_ID}=$(ip route show table "${TABLE_ID}" 2>&1 | tr '\n' ';')"
   return 1
 }
 
