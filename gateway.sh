@@ -141,8 +141,10 @@ _test_transit() {
 
   local errtmp
   errtmp="$(mktemp)"
+  # IP-литерал и обычный HTTP: без DNS в netns и без TLS-фильтрации VPS.
+  # 1.1.1.1 на :80 отвечает 301 — этого достаточно, чтобы увидеть транзит.
   code="$(ip netns exec "${ns}" curl -sS -o /dev/null -w '%{http_code}' \
-    --max-time 20 https://1.1.1.1/ 2>"${errtmp}" || true)"
+    --max-time 20 http://1.1.1.1/ 2>"${errtmp}" || true)"
   _cleanup_transit
   trap - EXIT
   if [[ "$code" == 2* || "$code" == 3* ]]; then
